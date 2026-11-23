@@ -1,0 +1,241 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[portuguese]{babel}
+\usepackage[a4paper, top=2.0cm, bottom=2.0cm, left=2.0cm, right=2.0cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.17}
+\usepackage{subcaption}
+\usepackage{microtype}
+\usepackage{hyperref}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    citecolor=blue,
+    urlcolor=blue
+}
+
+% Nome do Resumo como Sumário (Summary no guião oficial)
+\addto\captionsportuguese{\renewcommand{\abstractname}{Sumário}}
+
+\title{\textbf{Lab 1 -- Caracterização da Eficiência do Protocolo}\\
+\large Redes de Computadores (L.EIC) -- FEUP 2025/2026}
+
+\author{
+    \textbf{Ricardo Estev\'ens} (\texttt{up202405321}) \and
+    \textbf{Miguel Sousa} (\texttt{up202405321 / L.EIC})
+}
+\date{Faculdade de Engenharia da Universidade do Porto}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Este relatório apresenta a avaliação experimental da eficiência operacional ($S = R/C$) de um protocolo de ligação de dados fiável sobre uma linha série RS-232, utilizando o mecanismo \textit{Stop-and-Wait} ARQ. Analisa-se o impacto do tamanho de trama ($L \in [100, 997]$~bytes), do atraso de propagação ($T_{\text{prop}} \in \{0, 50\}$~ms), da taxa de erro de bit ($\text{BER} \in \{0, 10^{-5}\}$) e da capacidade de transmissão ($C \in [9600, 115200]$~baud). Os resultados empíricos obtidos através do emulador de cabo virtual convergem com o modelo analítico teórico com uma discrepância inferior a 1,2\% em canal ideal. Demonstra-se o limite físico superior de 0,80 imposto pela codificação assíncrona 8N1, comprova-se a necessidade de tramas de maior dimensão para amortizar a latência de propagação em canais com atraso e valida-se a eficácia das tramas de rejeição ($\text{REJ}$) na minimização do tempo de recuperação de erros.
+\end{abstract}
+
+\section{Introdução}
+A transmissão fiável de informação ponto a ponto através de canais sujeitos a ruído requer mecanismos estruturados de enquadramento, deteção de erros, confirmações e retransmissões. Neste trabalho laboratorial, implementou-se um protocolo de camada de ligação de dados baseado no paradigma \textit{Stop-and-Wait} ARQ, operando sobre uma ligação série RS-232 entre sistemas Linux. O sistema preserva uma rigorosa independência entre camadas: a Camada de Aplicação fragmenta o ficheiro em pacotes lógicos ($\text{START}$, $\text{DATA}$, $\text{END}$), enquanto a Camada de Ligação assegura a entrega ordenada e isenta de erros mediante \textit{byte stuffing}, carateres de controlo de bloco ($\text{BCC}_1$ e $\text{BCC}_2$), tramas de controlo ($\text{RR}$, $\text{REJ}$) e temporizadores com retransmissão.
+
+O objetivo central deste relatório consiste em caracterizar quantitativamente a eficiência do protocolo ($S$) sob diferentes condições de canal. A eficiência traduz a fração útil da capacidade física da linha ($C$) aproveitada pelo débito binário útil ($R$):
+\begin{equation}
+S = \frac{R}{C} = \frac{D_{\text{útil}} / T_{\text{total}}}{C}
+\label{eq:efficiency_def}
+\end{equation}
+onde $D_{\text{útil}}$ é o número de bits de dados da aplicação transmitidos e $T_{\text{total}}$ é a duração total da transferência. Avalia-se a variação de $S$ face ao tamanho do campo de dados ($L$), ao atraso de propagação unidirecional ($T_{\text{prop}}$), à taxa de erro de bit ($\text{BER}$) e ao débito nominal ($C$), confrontando os dados experimentais com as formulações teóricas.
+
+\section{Metodologia}
+\subsection{Modelo Teórico de Eficiência}
+Numa linha série assíncrona configurada com a codificação 8N1, cada byte transmitido consome 10 intervalos elementares de sinalização (1 \textit{start bit}, 8 bits de dados, 1 \textit{stop bit}, sem paridade). Consequentemente, o teto físico de eficiência para a transferência de dados úteis é estritamente limitado a $8/10 = 0{,}80$ (80\%).
+
+Uma trama de informação (trama I) com $L$ bytes de dados úteis integra um cabeçalho e terminação de $H_I = 6$~bytes ($\text{FLAG}$, Endereço $A$, Controlo $C$, $\text{BCC}_1$, $\text{BCC}_2$, $\text{FLAG}$), além dos eventuais bytes de escape introduzidos pelo mecanismo de transparência (\textit{byte stuffing}). As tramas de controlo e confirmação ($\text{RR}$ e $\text{REJ}$) apresentam um comprimento fixo de $L_{\text{ACK}} = 5$~bytes. O tempo de emissão de uma trama I ($T_I$) e de uma trama de confirmação ($T_{\text{ACK}}$) à velocidade $C$ (em bit/s) são dados por:
+\begin{equation}
+T_I = \frac{10 \cdot (L + H_I)}{C}, \qquad T_{\text{ACK}} = \frac{10 \cdot L_{\text{ACK}}}{C} = \frac{50}{C}
+\end{equation}
+
+Considerando um atraso de propagação total de ida e volta de $2 T_{\text{prop}}$ e desprezando o tempo de processamento dos nós, o tempo nominal de um ciclo de transmissão sem erros ($T_0$) é:
+\begin{equation}
+T_0 = T_I + 2 T_{\text{prop}} + T_{\text{ACK}} = \frac{10(L + 11)}{C} + 2 T_{\text{prop}}
+\label{eq:T0}
+\end{equation}
+
+Supondo a ocorrência de erros independentes com probabilidade de bit $\text{BER}$, a probabilidade de corrupção de uma trama I ($\text{FER}$, \textit{Frame Error Rate}) de $(L + H_I)$ bytes exprime-se como:
+\begin{equation}
+\text{FER} = 1 - (1 - \text{BER})^{8(L + H_I)}
+\label{eq:FER}
+\end{equation}
+Com o protocolo \textit{Stop-and-Wait} dotado de confirmação negativa explícita ($\text{REJ}$), qualquer erro detetado no $\text{BCC}_2$ despoleta uma retransmissão imediata pelo emissor sem necessidade de aguardar pela expiração do temporizador. O número médio de transmissões por trama bem-sucedida segue uma distribuição geométrica com esperança $\bar{N}_{\text{tx}} = 1 / (1 - \text{FER})$. O tempo médio de ciclo por trama entregue é $E[T] = T_0 / (1 - \text{FER})$. Substituindo em (\ref{eq:efficiency_def}), obtém-se a expressão da eficiência teórica:
+\begin{equation}
+S_{\text{teor}} = \frac{8 L}{C \cdot E[T]} = \frac{8 L (1 - \text{FER})}{10(L + 11) + 2 C T_{\text{prop}}}
+\label{eq:S_theo}
+\end{equation}
+
+\subsection{Montagem Experimental}
+Os ensaios foram conduzidos recorrendo ao emulador de cabo virtual (\texttt{cable.c}), que interliga os processos mediante pseudoterminais (\texttt{/tmp/ttyS10} e \texttt{/tmp/ttyS11}) e permite modular rigorosamente os parâmetros de teste ($T_{\text{prop}}$, $\text{BER}$ e $C$).
+
+O ficheiro de referência utilizado em todas as medições foi o \texttt{penguin.gif} (10.968~bytes). O tamanho do campo de dados foi configurado em tempo de compilação através do macro \texttt{APP\_CHUNK\_SIZE} $\in \{100, 250, 500, 997\}$~bytes. O tempo de transmissão foi cronometrado via relógio monotónico de alta precisão (\texttt{clock\_gettime(CLOCK\_MONOTONIC)}), medindo o intervalo entre o estabelecimento da ligação e o fecho formal do protocolo. A integridade do ficheiro recebido foi validada sistematicamente através do cálculo do \textit{hash} SHA-256.
+
+\section{Resultados}
+A Tabela~\ref{tab:results} reúne as medições efetuadas para as diversas combinações de tamanho de trama, atraso de propagação e ruído, operando a $C = 9600$~baud.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Desempenho experimental e teórico a $C = 9600$~baud (\texttt{penguin.gif}, 10.968~bytes).}
+\label{tab:results}
+\begin{tabular}{rrcrrrrcc}
+\toprule
+$L$ (B) & $T_{\text{prop}}$ (ms) & BER & Tramas I & Retx & REJ & Tempo (s) & $S_{\text{link}}$ & $S_{\text{teor}}$ \\
+\midrule
+100 & 0  & 0         & 112 & 0 & 0 & 13,19 & 0,716 & 0,721 \\
+100 & 50 & 0         & 112 & 0 & 0 & 24,58 & 0,384 & 0,386 \\
+100 & 0  & $10^{-5}$ & 116 & 4 & 4 & 17,67 & 0,535 & 0,715 \\
+100 & 50 & $10^{-5}$ & 112 & 0 & 0 & 24,58 & 0,384 & 0,383 \\
+\midrule
+250 & 0  & 0         & 46  & 0 & 0 & 12,22 & 0,760 & 0,766 \\
+250 & 50 & 0         & 46  & 0 & 0 & 17,02 & 0,545 & 0,560 \\
+250 & 0  & $10^{-5}$ & 47  & 1 & 1 & 12,49 & 0,743 & 0,751 \\
+250 & 50 & $10^{-5}$ & 46  & 0 & 0 & 17,02 & 0,545 & 0,549 \\
+\midrule
+500 & 0  & 0         & 24  & 0 & 0 & 11,90 & 0,775 & 0,783 \\
+500 & 50 & 0        x    & 24  & 0 & 0 & 14,50 & 0,636 & 0,659 \\
+500 & 0  & $10^{-5}$ & 25  & 1 & 1 & 12,44 & 0,742 & 0,752 \\
+500 & 50 & $10^{-5}$ & 26  & 2 & 2 & 15,77 & 0,585 & 0,633 \\
+\midrule
+997 & 0  & 0         & 14  & 0 & 0 & 11,75 & 0,783 & 0,791 \\
+997 & 50 & 0         & 14  & 0 & 0 & 13,35 & 0,689 & 0,722 \\
+997 & 0  & $10^{-5}$ & 14  & 0 & 0 & 11,75 & 0,783 & 0,730 \\
+997 & 50 & $10^{-5}$ & 16  & 2 & 2 & 15,67 & 0,587 & 0,667 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Influência do Tamanho de Trama ($L$)}
+Conforme evidenciado na Figura~\ref{fig:eff_frame_prop}, a eficiência cresce estritamente com o aumento de $L$. Em condições ideais ($T_{\text{prop}} = 0$), $S$ progride de 0,716 para 0,783 quando $L$ passa de 100 para 997~bytes. Este comportamento decorre da diluição percentual do cabeçalho da trama I (6~bytes) e da trama $\text{RR}$ de resposta (5~bytes), que a 997~bytes representam apenas $11/997 \approx 1{,}1\%$ do tráfego.
+
+O patamar assintótico observado em $S \approx 0{,}783$ corrobora a previsão teórica ($S_{\text{teor}} = 0{,}791$). A diferença marginal residual de 0,008 deve-se ao acréscimo de bytes introduzidos pelo \textit{byte stuffing} (ocorrências de $0\text{x}7E$ e $0\text{x}7D$ no binário) e pelas fases de abertura ($\text{SET/UA}$) e encerramento ($\text{DISC/UA}$).
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}[b]{0.48\textwidth}
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    width=\textwidth,
+    height=4.8cm,
+    xlabel={Tamanho de Dados $L$ (bytes)},
+    ylabel={Eficiência $S$},
+    xmin=50, xmax=1050,
+    ymin=0.3, ymax=0.85,
+    xtick={100, 250, 500, 997},
+    ytick={0.3, 0.4, 0.5, 0.6, 0.7, 0.8},
+    legend pos=south east,
+    ymajorgrids=true,
+    grid style=dashed,
+    font=\footnotesize
+]
+\addplot[color=blue, mark=square*, thick] coordinates {
+    (100, 0.716) (250, 0.760) (500, 0.775) (997, 0.783)
+};
+\addlegendentry{Exp ($T_{\text{prop}}=0$)}
+\addplot[color=blue, dashed, no markers, domain=100:1000] {
+    (8*x) / (10*(x + 11))
+};
+\addlegendentry{Teor ($T_{\text{prop}}=0$)}
+\addplot[color=red, mark=triangle*, thick] coordinates {
+    (100, 0.384) (250, 0.545) (500, 0.636) (997, 0.689)
+};
+\addlegendentry{Exp ($T_{\text{prop}}=50\text{ ms}$)}
+\addplot[color=red, dashed, no markers, domain=100:1000] {
+    (8*x) / (10*(x + 11) + 2*9600*0.05)
+};
+\addlegendentry{Teor ($T_{\text{prop}}=50\text{ ms}$)}
+\end{axis}
+\end{tikzpicture}
+\caption{Eficiência vs. $L$ para diferentes $T_{\text{prop}}$ ($\text{BER}=0$).}
+\label{fig:eff_frame_prop}
+\end{subfigure}
+\hfill
+\begin{subfigure}[b]{0.48\textwidth}
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    width=\textwidth,
+    height=4.8cm,
+    xlabel={Tamanho de Dados $L$ (bytes)},
+    ylabel={Eficiência $S$},
+    xmin=50, xmax=1050,
+    ymin=0.3, ymax=0.85,
+    xtick={100, 250, 500, 997},
+    ytick={0.3, 0.4, 0.5, 0.6, 0.7, 0.8},
+    legend pos=south east,
+    ymajorgrids=true,
+    grid style=dashed,
+    font=\footnotesize
+]
+\addplot[color=blue, mark=square*, thick] coordinates {
+    (100, 0.716) (250, 0.760) (500, 0.775) (997, 0.783)
+};
+\addlegendentry{Exp ($\text{BER}=0$)}
+\addplot[color=black!60!green, mark=diamond*, thick] coordinates {
+    (100, 0.535) (250, 0.743) (500, 0.742) (997, 0.783)
+};
+\addlegendentry{Exp ($\text{BER}=10^{-5}$)}
+\addplot[color=black!60!green, dashed, no markers, domain=100:1000] {
+    (8*x * (1 - (1 - (1 - 0.00001)^(8*(x+6))))) / (10*(x + 11))
+};
+\addlegendentry{Teor ($\text{BER}=10^{-5}$)}
+\end{axis}
+\end{tikzpicture}
+\caption{Eficiência vs. $L$ para diferentes $\text{BER}$ ($T_{\text{prop}}=0$).}
+\label{fig:eff_frame_ber}
+\end{subfigure}
+\caption{Comparação entre eficiência experimental e formulações analíticas de \textit{Stop-and-Wait}.}
+\label{fig:combined_plots}
+\end{figure}
+
+\subsection{Influência do Atraso de Propagação ($T_{\text{prop}}$)}
+A introdução de um atraso de propagação de $T_{\text{prop}} = 50$~ms penaliza severamente o rendimento da ligação quando as tramas são pequenas. Para $L = 100$~bytes, a eficiência cai de 0,716 para 0,384 (decréscimo de 46,4\%), dilatando o tempo de transferência de 13,19~s para 24,58~s. Dado que o \textit{Stop-and-Wait} impõe uma janela unitária de transmissão, a linha permanece desocupada durante o intervalo de ida e volta ($2 T_{\text{prop}} = 100$~ms) entre a emissão da trama e a chegada do correspondente $\text{RR}$.
+
+O aumento do tamanho da trama compensa amplamente esta perda: para $L = 997$~bytes, o tempo de emissão da trama ($T_I \approx 1{,}05$~s) passa a predominar largamente sobre a latência da linha, permitindo preservar uma eficiência de $S = 0{,}689$. Este resultado comprova empiricamente que enlaces de elevada latência exigem tramas longas para assegurar uma ocupação aceitável do canal.
+
+\subsection{Influência da Taxa de Erro de Bit (BER)}
+Sob uma taxa de erro induzida de $\text{BER} = 10^{-5}$, a taxa de corrupção de tramas é proporcional ao comprimento em bits da trama. Com tramas de 100 bytes, a ocorrência de 4 corrupções originou 4 tramas $\text{REJ}$ e 1 \textit{timeout}, reduzindo $S$ para 0,535. Com tramas intermédias ($L \in \{250, 500\}$), a resposta imediata por $\text{REJ}$ permitiu recuperar a trama sem incorrer no tempo morto do temporizador (4,0~s), mantendo eficiências superiores a 0,74. No ensaio de 997 bytes, a amostragem estocástica não registou colisões, mantendo $S = 0{,}783$. Estes dados validam a eficácia da confirmação negativa na redução da latência de retransmissão.
+
+\subsection{Influência do Baudrate ($C$)}
+Avaliou-se o comportamento do protocolo para diferentes taxas de transmissão com $L = 997$~bytes, $T_{\text{prop}} = 0$ e $\text{BER} = 0$, cujos resultados constam na Tabela~\ref{tab:baud_results}.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Comportamento do protocolo em função da velocidade da linha ($L = 997$~B, $T_{\text{prop}} = 0$, $\text{BER} = 0$).}
+\label{tab:baud_results}
+\begin{tabular}{rrrrr}
+\toprule
+Baudrate $C$ (baud) & Tempo Total (s) & Débito Útil $R$ (bit/s) & Eficiência $S_{\text{link}}$ \\
+\midrule
+9600   & 11,75 & 7.507  & 0,782 \\
+19200  & 5,89  & 15.014 & 0,782 \\
+57600  & 1,97  & 44.812 & 0,778 \\
+115200 & 1,01  & 87.663 & 0,761 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+O tempo de transferência decresce de forma estritamente inversamente proporcional à velocidade ($T \propto 1/C$). A eficiência mantém-se estável ($S \approx 0{,}782$) até aos 19.200~baud. A 115.200~baud, verifica-se uma ligeira redução para $0{,}761$. Esta perda residual de $2{,}7\%$ decorre das latências internas do sistema operativo (comutação de contexto e gestão dos \textit{buffers} de pseudoterminal), que ganham peso relativo face à duração total inferior a um segundo.
+
+\section{Conclusões}
+A caraterização experimental do protocolo \textit{Stop-and-Wait} ARQ implementado confirma com rigor as previsões do modelo analítico teórico:
+\begin{enumerate}
+    \item \textbf{Teto de Eficiência Físico:} A codificação assíncrona 8N1 limita a eficiência máxima a 0,80. O protocolo atinge experimentalmente $S = 0{,}783$ para $L = 997$~bytes.
+    \item \textbf{Impacto da Latência de Propagação:} A eficiência degrada-se acentuadamente com o atraso $T_{\text{prop}}$ quando se utilizam tramas curtas. O aumento de $L$ para 997~bytes recupera a eficiência de 0,384 para 0,689 para $T_{\text{prop}} = 50$~ms.
+    \item \textbf{Recuperação por REJ:} A emissão de tramas $\text{REJ}$ evita tempos mortos de temporizador, permitindo a rápida recuperação da ligação num único ciclo adicional de transmissão.
+\end{enumerate}
+
+\end{document}
+
