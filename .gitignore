@@ -1,3 +1,4 @@
 penguin-received.gif
 *.o
-tests/build/
+proj1/tests/build/
+proj2/ftp/download

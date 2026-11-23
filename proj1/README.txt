@@ -1,7 +1,8 @@
 INSTRUCTIONS FOR SERIAL PORT PROTOCOL
 =====================================
 
-This folder contains the base code of the serial port protocol.
+This folder (proj1/ of the repository) contains the base code of the serial port protocol.
+All paths and commands below are relative to this folder: run them from proj1/.
 
 Project Structure
 -----------------
