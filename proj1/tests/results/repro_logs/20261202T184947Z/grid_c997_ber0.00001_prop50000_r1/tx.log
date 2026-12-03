@@ -1,0 +1,13 @@
+
+===== Link layer statistics (Tx) =====
+I frames sent (total)    : 16
+  retransmissions        : 2
+Timeouts                 : 0
+RR received              : 14
+REJ received             : 2
+Payload bytes acked      : 11040
+Elapsed time             : 15.67 s
+Useful throughput R      : 5635.5 bit/s
+Efficiency S = R/C       : 0.587 (C = 9600 bit/s)
+======================================
+File /Users/miguelsousa/FEUP/4A/rcom/RCOM-PROJ/proj1/penguin.gif sent (10968 bytes)
