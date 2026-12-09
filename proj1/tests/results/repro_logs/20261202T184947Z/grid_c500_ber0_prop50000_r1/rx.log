@@ -1,0 +1,16 @@
+
+===== Link layer statistics (Rx) =====
+I frames received (BCC1 ok): 24
+  delivered to application : 24
+  duplicates (not delivered): 0
+  with data errors (BCC2)  : 0
+Frames dropped (BCC1)      : 0
+RR sent                    : 24
+REJ sent                   : 0
+Timeouts                   : 0
+Payload bytes delivered    : 11070
+Elapsed time             : 14.50 s
+Useful throughput R      : 6108.0 bit/s
+Efficiency S = R/C       : 0.636 (C = 9600 bit/s)
+======================================
+File /var/folders/2v/_txmpm815y74r39yr6kgmrx00000gn/T//rcom-repro.DgkRXX/rx.out received (10968 bytes)
