@@ -43,7 +43,7 @@ int urlParser(const char *url, struct URL *parsedURL) {
 
     /* Check for '@' which indicates explicit user credentials */
     if (strchr(url, '@') != NULL) {
-        if (sscanf(url, "ftp://%255[^:]:%255[^@]@%255[^/]/%255[^\n]",
+        if (sscanf(url, "ftp://%255[^:]:%255[^@]@%255[^/]%255[^\n]",
                    parsedURL->user, parsedURL->password,
                    parsedURL->host, parsedURL->path) != 4) {
             fprintf(stderr, "Error: invalid FTP URL with credentials.\n");
@@ -54,7 +54,7 @@ int urlParser(const char *url, struct URL *parsedURL) {
         strcpy(parsedURL->user, "anonymous");
         strcpy(parsedURL->password, "anonymous@");
 
-        if (sscanf(url, "ftp://%255[^/]/%255[^\n]",
+        if (sscanf(url, "ftp://%255[^/]%255[^\n]",
                    parsedURL->host, parsedURL->path) != 2) {
             fprintf(stderr, "Error: invalid FTP URL.\n");
             return -1;
