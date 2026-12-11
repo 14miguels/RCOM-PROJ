@@ -94,7 +94,34 @@
    * Para a captura no Wireshark no `tux103`, guarda em `exp6_concurrent.pcapng` e apaga o `.iso` parcial (`rm -f ubuntu-26.04-desktop-amd64.iso`).
    * **Verificação:** A captura guarda os pacotes de dados da transferência no `tux103` antes e durante a entrada do `tux102`.
 
-4. **Confirmar os dados no Wireshark antes de sair da bancada:**
+4. **Teste 3 — Servidores FTP Públicos (Internet — modo anónimo e autenticado):**
+   *(Estes testes podem ser executados na bancada, se tiveres rota/NAT para a Internet, ou num PC pessoal com ligação à Internet.)*
+   ```bash
+   # URL 1 — Modo anónimo (FEUP / UP)
+   ./download ftp://ftp.up.pt/pub/archlinux/archive/iso/arch-0.8-base-i686.iso
+
+   # URL 2 — Modo autenticado (demo:password)
+   ./download ftp://demo:password@test.rebex.net/readme.txt
+
+   # URL 3 — Modo anónimo explícito (anonymous:anonymous)
+   ./download ftp://anonymous:anonymous@ftp.bit.nl/speedtest/100mb.bin
+   ```
+   * **Verificação:** `readme.txt` é descarregado com sucesso no modo autenticado e os ficheiros binários grandes (`arch-0.8-base-i686.iso` e `100mb.bin`) iniciam a transferência corretamente (podes interromper com `Ctrl+C` após alguns segundos e limpar com `rm -f`).
+
+5. **Em caso de problemas na resolução de nomes (DNS):**
+   Se `gethostbyname` ou `ping` falhar ao resolver o hostname com `10.227.20.3`, substitui o servidor DNS em `/etc/resolv.conf` por um dos seguintes:
+   ```bash
+   # Opção 1 (FEUP/UP)
+   echo "nameserver 193.136.28.10" > /etc/resolv.conf
+
+   # Opção 2 (FEUP/UP)
+   echo "nameserver 193.136.28.9" > /etc/resolv.conf
+
+   # Opção 3 (Google DNS)
+   echo "nameserver 8.8.8.8" > /etc/resolv.conf
+   ```
+
+6. **Confirmar os dados no Wireshark antes de sair da bancada:**
    * **Comandos FTP de controlo (usar `exp6_small.pcapng`):** aplica o filtro `ftp`, clica com o botão direito num pacote → `Follow → TCP Stream`.
    * **Fases TCP (estabelecimento, dados, terminação):** `Statistics → Flow Graph` (ativa *Limit to display filter*).
    * **ARQ e controlo de congestão (usar `exp6_concurrent.pcapng`):** seleciona um pacote da ligação TCP de dados → `Statistics → TCP Stream Graphs → Time-Sequence (tcptrace)` e `Throughput` (para observar a queda/partilha de débito quando o `tux102` entra).
